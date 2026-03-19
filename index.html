@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ShopAdmin</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <!-- ✅ Supabase CDN — works on all browsers including iPhone Safari -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <style>
+    /* ── Show/hide screens ───────────────────────────── */
+    #loginScreen   { display: flex; }
+    #dashScreen    { display: none; }
+    #dashScreen.visible { display: block; }
+
+    /* ── Quick action buttons ────────────────────────── */
+    .quick-actions { margin: 28px 0 8px; }
+    .quick-actions-title { font-size: 13px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 14px; }
+    .quick-actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .quick-btn {
+      display: flex; flex-direction: column; align-items: flex-start;
+      gap: 4px; padding: 20px 20px; border-radius: 14px; border: none;
+      cursor: pointer; text-align: left; transition: transform .15s, box-shadow .15s;
+      font-family: inherit; box-shadow: 0 4px 16px rgba(0,0,0,.12);
+    }
+    .quick-btn:hover  { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+    .quick-btn:active { transform: scale(.97); }
+    .quick-btn-add    { background: linear-gradient(135deg, #e8a020 0%, #f5c060 100%); color: #1a1005; }
+    .quick-btn-manage { background: linear-gradient(135deg, #1a3a2a 0%, #2d5a42 100%); color: #fff; }
+    .quick-icon  { font-size: 26px; line-height: 1; margin-bottom: 4px; }
+    .quick-label { font-size: 15px; font-weight: 700; }
+    .quick-sub   { font-size: 12px; opacity: .68; }
+    @media (max-width: 480px) {
+      .quick-btn { padding: 16px 14px; }
+      .quick-label { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════
+     LOGIN SCREEN
+═══════════════════════════════════════════════════════════ -->
+<div id="loginScreen">
+  <div class="login-bg">
+    <div class="login-blob blob-1"></div>
+    <div class="login-blob blob-2"></div>
+    <div class="login-blob blob-3"></div>
+  </div>
+
+  <div class="login-wrapper">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-icon">⬡</div>
+        <span class="brand-name">ShopAdmin</span>
+      </div>
+
+      <h1 class="login-title">Welcome back</h1>
+      <p class="login-sub">Sign in to manage your store</p>
+
+      <div id="login-error" class="alert alert-error" style="display:none;"></div>
+
+      <div class="form-group">
+        <label for="email">Email address</label>
+        <div class="input-wrap">
+          <span class="input-icon">✉</span>
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" />
+          <button class="toggle-pass" id="togglePass" tabindex="-1" title="Toggle password">👁</button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" id="loginBtn">
+        <span id="loginBtnText">Sign In</span>
+        <span id="loginSpinner" class="spinner" style="display:none;"></span>
+      </button>
+
+      <p class="login-footer-note">Admin access only — contact your developer to create an account.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════
+     DASHBOARD SCREEN
+═══════════════════════════════════════════════════════════ -->
+<div id="dashScreen" class="dash-body">
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">⬡</div>
+      <span class="brand-name">ShopAdmin</span>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" data-page="dashboard">
+        <span class="nav-icon">▦</span>
+        <span class="nav-label">Dashboard</span>
+      </button>
+      <button class="nav-item" data-page="add-product">
+        <span class="nav-icon">＋</span>
+        <span class="nav-label">Add Product</span>
+      </button>
+      <button class="nav-item" data-page="manage-products">
+        <span class="nav-icon">☰</span>
+        <span class="nav-label">Manage Products</span>
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user" id="sidebarUser">
+        <div class="user-avatar" id="userAvatar">A</div>
+        <span class="user-email" id="userEmail">Loading…</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle" aria-label="Toggle menu">☰</button>
+      <div class="topbar-title" id="topbarTitle">Dashboard</div>
+      <button class="btn btn-outline btn-sm" id="logoutBtn">Logout</button>
+    </header>
+
+    <main class="page-content">
+
+      <!-- ══ DASHBOARD PAGE ══════════════════════════════ -->
+      <section class="page" id="page-dashboard">
+        <div class="page-header">
+          <h2 class="page-title">Overview</h2>
+          <p class="page-subtitle">Here's what's happening in your store</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon stat-blue">📦</div>
+            <div class="stat-info">
+              <span class="stat-label">Total Products</span>
+              <span class="stat-value" id="statTotal">—</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon stat-green">🟢</div>
+            <div class="stat-info">
+              <span class="stat-label">With Images</span>
+              <span class="stat-value" id="statWithImages">—</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon stat-amber">💰</div>
+            <div class="stat-info">
+              <span class="stat-label">Avg. Price</span>
+              <span class="stat-value" id="statAvgPrice">—</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon stat-purple">⭐</div>
+            <div class="stat-info">
+              <span class="stat-label">Most Expensive</span>
+              <span class="stat-value" id="statHighest">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="quick-actions">
+          <p class="quick-actions-title">Quick Actions</p>
+          <div class="quick-actions-grid">
+            <button class="quick-btn quick-btn-add" data-page="add-product">
+              <span class="quick-icon">＋</span>
+              <span class="quick-label">Add New Product</span>
+              <span class="quick-sub">List a new item</span>
+            </button>
+            <button class="quick-btn quick-btn-manage" data-page="manage-products">
+              <span class="quick-icon">☰</span>
+              <span class="quick-label">Manage Products</span>
+              <span class="quick-sub">Edit or remove items</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="recent-section">
+          <div class="section-header">
+            <h3 class="section-title">Recent Products</h3>
+            <button class="btn btn-ghost btn-sm" data-page="manage-products">View all →</button>
+          </div>
+          <div class="recent-grid" id="recentProducts">
+            <div class="empty-state">Loading products…</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ ADD PRODUCT PAGE ════════════════════════════ -->
+      <section class="page hidden" id="page-add-product">
+        <div class="page-header">
+          <h2 class="page-title">Add Product</h2>
+          <p class="page-subtitle">Fill in the details to list a new product</p>
+        </div>
+        <div class="form-card">
+          <div id="add-product-alert" class="alert" style="display:none;"></div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="pName">Product Name <span class="req">*</span></label>
+              <input type="text" id="pName" placeholder="e.g. Glow Cream" />
+            </div>
+            <div class="form-group">
+              <label for="pPrice">Price (₦) <span class="req">*</span></label>
+              <input type="number" id="pPrice" placeholder="e.g. 3500" min="0" step="0.01" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="pDesc">Description</label>
+            <textarea id="pDesc" rows="4" placeholder="Describe your product…"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Product Image</label>
+            <div class="image-drop-zone" id="addImageZone">
+              <div class="drop-inner" id="addDropInner">
+                <div class="drop-icon">🖼</div>
+                <p>Tap or drag & drop an image here</p>
+                <span class="drop-hint">PNG, JPG, WEBP — max 5 MB</span>
+              </div>
+              <img id="addPreviewImg" class="drop-preview" style="display:none;" alt="Preview" />
+              <input type="file" id="pImage" accept="image/*" style="display:none;" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="addProductBtn">
+              <span id="addProductBtnText">Add Product</span>
+              <span id="addProductSpinner" class="spinner" style="display:none;"></span>
+            </button>
+            <button class="btn btn-ghost" id="clearAddFormBtn">Clear</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ MANAGE PRODUCTS PAGE ════════════════════════ -->
+      <section class="page hidden" id="page-manage-products">
+        <div class="page-header">
+          <h2 class="page-title">Manage Products</h2>
+          <p class="page-subtitle">Edit, update or remove your products</p>
+        </div>
+        <div class="manage-toolbar">
+          <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="Search products…" />
+          </div>
+          <button class="btn btn-primary btn-sm" data-page="add-product">+ Add New</button>
+        </div>
+        <div id="manage-alert" class="alert" style="display:none;"></div>
+        <div id="productsGrid" class="products-grid">
+          <div class="empty-state">Loading products…</div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- EDIT MODAL -->
+  <div class="modal-backdrop hidden" id="editModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Edit Product</h3>
+        <button class="modal-close" id="closeModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="edit-product-alert" class="alert" style="display:none;"></div>
+        <input type="hidden" id="editId" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="editName">Product Name <span class="req">*</span></label>
+            <input type="text" id="editName" />
+          </div>
+          <div class="form-group">
+            <label for="editPrice">Price (₦) <span class="req">*</span></label>
+            <input type="number" id="editPrice" min="0" step="0.01" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editDesc">Description</label>
+          <textarea id="editDesc" rows="3"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Product Image</label>
+          <div class="image-drop-zone" id="editImageZone">
+            <div class="drop-inner" id="editDropInner">
+              <div class="drop-icon">🖼</div>
+              <p>Tap to replace image</p>
+              <span class="drop-hint">PNG, JPG, WEBP — max 5 MB</span>
+            </div>
+            <img id="editPreviewImg" class="drop-preview" style="display:none;" alt="Preview" />
+            <input type="file" id="editImage" accept="image/*" style="display:none;" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="saveEditBtn">
+          <span id="saveEditBtnText">Save Changes</span>
+          <span id="saveEditSpinner" class="spinner" style="display:none;"></span>
+        </button>
+        <button class="btn btn-ghost" id="cancelEditBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE MODAL -->
+  <div class="modal-backdrop hidden" id="deleteModal">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Delete Product</h3>
+        <button class="modal-close" id="closeDeleteModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Are you sure you want to delete <strong id="deleteProductName"></strong>? This cannot be undone.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="confirmDeleteBtn">
+          <span id="deleteBtnText">Yes, Delete</span>
+          <span id="deleteSpinner" class="spinner" style="display:none;"></span>
+        </button>
+        <button class="btn btn-ghost" id="cancelDeleteBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end #dashScreen -->
+
+
+<!-- ════════════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════════════ -->
+<script>
+var SUPABASE_URL   = 'https://wwuncembltmshovnpblp.supabase.co';
+var SUPABASE_KEY   = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind3dW5jZW1ibHRtc2hvdm5wYmxwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMwNzc2MTIsImV4cCI6MjA4ODY1MzYxMn0.j9C3OCbjxrkF7cU1zoFOIlUuyW77MWpoXjc8aiIO70M';
+var STORAGE_BUCKET = 'product-images';
+var supabase       = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+var allProducts    = [];
+var deleteTargetId = null;
+var addImageFile   = null;
+var editImageFile  = null;
+
+// ══════════════════════════════════════════════════════════
+// SCREEN SWITCHING
+// ══════════════════════════════════════════════════════════
+function showLogin() {
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('dashScreen').style.display  = 'none';
+  document.body.className = 'login-body';
+}
+
+function showDashboard() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('dashScreen').style.display  = 'block';
+  document.body.className = 'dash-body';
+}
+
+// ══════════════════════════════════════════════════════════
+// BOOT — check session first
+// ══════════════════════════════════════════════════════════
+function boot() {
+  supabase.auth.getSession().then(function(res) {
+    if (res.data.session) {
+      showDashboard();
+      initDashboard();
+    } else {
+      showLogin();
+      initLogin();
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// LOGIN
+// ══════════════════════════════════════════════════════════
+function initLogin() {
+  document.getElementById('togglePass').addEventListener('click', function() {
+    var pw = document.getElementById('password');
+    pw.type = pw.type === 'password' ? 'text' : 'password';
+  });
+  document.getElementById('loginBtn').addEventListener('click', doLogin);
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && document.getElementById('loginScreen').style.display !== 'none') doLogin();
+  });
+}
+
+function doLogin() {
+  var email    = document.getElementById('email').value.trim();
+  var password = document.getElementById('password').value;
+  var errEl    = document.getElementById('login-error');
+  errEl.style.display = 'none';
+
+  if (!email || !password) {
+    errEl.textContent   = 'Please enter both email and password.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  setLoading('loginBtn', 'loginBtnText', 'loginSpinner', true);
+
+  supabase.auth.signInWithPassword({ email: email, password: password }).then(function(res) {
+    if (res.error) {
+      errEl.textContent   = res.error.message || 'Login failed. Please try again.';
+      errEl.style.display = 'block';
+      setLoading('loginBtn', 'loginBtnText', 'loginSpinner', false);
+    } else {
+      showDashboard();
+      initDashboard();
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// DASHBOARD INIT
+// ══════════════════════════════════════════════════════════
+function initDashboard() {
+  loadUser();
+  initNavigation();
+  initSidebar();
+  initAddProductForm();
+  initEditModal();
+  initDeleteModal();
+  initSearch();
+  navigateTo('dashboard');
+}
+
+function loadUser() {
+  supabase.auth.getUser().then(function(res) {
+    var user = res.data.user;
+    if (user) {
+      var email = user.email || 'Admin';
+      document.getElementById('userEmail').textContent  = email;
+      document.getElementById('userAvatar').textContent = email[0].toUpperCase();
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════
+function initNavigation() {
+  document.querySelectorAll('[data-page]').forEach(function(el) {
+    el.addEventListener('click', function() {
+      navigateTo(el.dataset.page);
+      if (el.classList.contains('nav-item')) closeSidebar();
+    });
+  });
+  document.getElementById('logoutBtn').addEventListener('click', function() {
+    supabase.auth.signOut().then(function() {
+      showLogin();
+      initLogin();
+    });
+  });
+}
+
+function navigateTo(pageId) {
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.add('hidden'); });
+  var target = document.getElementById('page-' + pageId);
+  if (target) target.classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(function(btn) {
+    btn.classList.toggle('active', btn.dataset.page === pageId);
+  });
+  var titles = { 'dashboard': 'Dashboard', 'add-product': 'Add Product', 'manage-products': 'Manage Products' };
+  document.getElementById('topbarTitle').textContent = titles[pageId] || 'Dashboard';
+  if (pageId === 'dashboard')       loadDashboard();
+  if (pageId === 'manage-products') loadManageProducts();
+}
+
+// ══════════════════════════════════════════════════════════
+// SIDEBAR
+// ══════════════════════════════════════════════════════════
+function initSidebar() {
+  document.getElementById('menuToggle').addEventListener('click', function() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebarOverlay').classList.toggle('visible');
+  });
+  document.getElementById('sidebarOverlay').addEventListener('click', closeSidebar);
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.remove('visible');
+}
+
+// ══════════════════════════════════════════════════════════
+// DASHBOARD DATA
+// ══════════════════════════════════════════════════════════
+function loadDashboard() {
+  supabase.from('products').select('*').order('created_at', { ascending: false }).then(function(res) {
+    if (res.error) { console.error(res.error); return; }
+    allProducts = res.data || [];
+    var total   = allProducts.length;
+    var withImg = allProducts.filter(function(p) { return p.image_url; }).length;
+    var prices  = allProducts.map(function(p) { return Number(p.price); });
+    var avg     = total > 0 ? (prices.reduce(function(a,b){return a+b;},0)/total).toFixed(2) : '0.00';
+    var highest = total > 0 ? Math.max.apply(null, prices).toFixed(2) : '0.00';
+    document.getElementById('statTotal').textContent      = total;
+    document.getElementById('statWithImages').textContent = withImg;
+    document.getElementById('statAvgPrice').textContent   = '₦' + avg;
+    document.getElementById('statHighest').textContent    = '₦' + highest;
+    var recent    = allProducts.slice(0, 6);
+    var container = document.getElementById('recentProducts');
+    container.innerHTML = recent.length === 0
+      ? emptyState('No products yet', 'Add your first product to get started.', '📦')
+      : recent.map(function(p) { return renderProductCard(p, false); }).join('');
+  });
+}
+
+function loadManageProducts() {
+  var grid = document.getElementById('productsGrid');
+  grid.innerHTML = '<div class="empty-state">Loading products…</div>';
+  supabase.from('products').select('*').order('created_at', { ascending: false }).then(function(res) {
+    if (res.error) { showAlert('manage-alert','error','Failed to load: '+res.error.message); return; }
+    allProducts = res.data || [];
+    renderManageGrid(allProducts);
+  });
+}
+
+function renderManageGrid(products) {
+  var grid = document.getElementById('productsGrid');
+  if (products.length === 0) { grid.innerHTML = emptyState('No products found','Add a new product to get started.','🔍'); return; }
+  grid.innerHTML = products.map(function(p) { return renderProductCard(p, true); }).join('');
+  grid.querySelectorAll('.btn-edit').forEach(function(btn) {
+    btn.addEventListener('click', function() { openEditModal(btn.dataset.id); });
+  });
+  grid.querySelectorAll('.btn-delete').forEach(function(btn) {
+    btn.addEventListener('click', function() { openDeleteModal(btn.dataset.id, btn.dataset.name); });
+  });
+}
+
+function renderProductCard(p, withActions) {
+  var imgHtml = p.image_url
+    ? '<img src="'+escHtml(p.image_url)+'" alt="'+escHtml(p.name)+'" loading="lazy" />'
+    : '<div class="card-img-placeholder">📦</div>';
+  var actions = withActions
+    ? '<div class="card-actions"><button class="btn btn-edit btn-sm" data-id="'+p.id+'" data-name="'+escHtml(p.name)+'">✏ Edit</button><button class="btn btn-delete btn-sm" data-id="'+p.id+'" data-name="'+escHtml(p.name)+'">🗑 Delete</button></div>'
+    : '';
+  return '<div class="product-card"><div class="card-img-wrap">'+imgHtml+'</div><div class="card-body"><div class="card-name">'+escHtml(p.name)+'</div><div class="card-price">₦'+Number(p.price).toFixed(2)+'</div><div class="card-desc">'+escHtml(p.description||'')+'</div></div>'+actions+'</div>';
+}
+
+function initSearch() {
+  document.getElementById('searchInput').addEventListener('input', function() {
+    var q = this.value.toLowerCase().trim();
+    renderManageGrid(allProducts.filter(function(p) {
+      return p.name.toLowerCase().includes(q)||(p.description||'').toLowerCase().includes(q);
+    }));
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// ADD PRODUCT
+// ══════════════════════════════════════════════════════════
+function initAddProductForm() {
+  setupDropZone('addImageZone','pImage','addDropInner','addPreviewImg',function(f){addImageFile=f;});
+  document.getElementById('clearAddFormBtn').addEventListener('click', resetAddForm);
+  document.getElementById('addProductBtn').addEventListener('click', function() {
+    var name  = document.getElementById('pName').value.trim();
+    var price = document.getElementById('pPrice').value.trim();
+    var desc  = document.getElementById('pDesc').value.trim();
+    if (!name||!price) { showAlert('add-product-alert','error','Product name and price are required.'); return; }
+    if (isNaN(Number(price))||Number(price)<0) { showAlert('add-product-alert','error','Please enter a valid price.'); return; }
+    setLoading('addProductBtn','addProductBtnText','addProductSpinner',true);
+    var doInsert = function(image_url) {
+      supabase.from('products').insert([{name:name,price:Number(price),description:desc,image_url:image_url}]).then(function(res){
+        if (res.error) showAlert('add-product-alert','error','Failed: '+res.error.message);
+        else { showAlert('add-product-alert','success','✅ Product added successfully!'); resetAddForm(); }
+        setLoading('addProductBtn','addProductBtnText','addProductSpinner',false);
+      });
+    };
+    if (addImageFile) uploadImage(addImageFile).then(doInsert).catch(function(e){ showAlert('add-product-alert','error','Image upload failed: '+e.message); setLoading('addProductBtn','addProductBtnText','addProductSpinner',false); });
+    else doInsert(null);
+  });
+}
+function resetAddForm() {
+  document.getElementById('pName').value='';
+  document.getElementById('pPrice').value='';
+  document.getElementById('pDesc').value='';
+  addImageFile=null;
+  resetDropZone('addImageZone','addDropInner','addPreviewImg');
+}
+
+// ══════════════════════════════════════════════════════════
+// EDIT MODAL
+// ══════════════════════════════════════════════════════════
+function initEditModal() {
+  setupDropZone('editImageZone','editImage','editDropInner','editPreviewImg',function(f){editImageFile=f;});
+  document.getElementById('closeModal').addEventListener('click', closeEditModal);
+  document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+  document.getElementById('editModal').addEventListener('click', function(e){ if(e.target===e.currentTarget) closeEditModal(); });
+  document.getElementById('saveEditBtn').addEventListener('click', function() {
+    var id    = document.getElementById('editId').value;
+    var name  = document.getElementById('editName').value.trim();
+    var price = document.getElementById('editPrice').value.trim();
+    var desc  = document.getElementById('editDesc').value.trim();
+    if (!name||!price) { showAlert('edit-product-alert','error','Name and price are required.'); return; }
+    setLoading('saveEditBtn','saveEditBtnText','saveEditSpinner',true);
+    var doUpdate = function(image_url) {
+      var updateData = {name:name,price:Number(price),description:desc};
+      if (image_url !== undefined) updateData.image_url = image_url;
+      supabase.from('products').update(updateData).eq('id',id).then(function(res){
+        if (res.error) showAlert('edit-product-alert','error','Failed: '+res.error.message);
+        else { closeEditModal(); loadManageProducts(); }
+        setLoading('saveEditBtn','saveEditBtnText','saveEditSpinner',false);
+      });
+    };
+    if (editImageFile) uploadImage(editImageFile).then(function(url){doUpdate(url);}).catch(function(e){ showAlert('edit-product-alert','error','Image upload failed: '+e.message); setLoading('saveEditBtn','saveEditBtnText','saveEditSpinner',false); });
+    else doUpdate(undefined);
+  });
+}
+function openEditModal(id) {
+  var product = allProducts.find(function(p){return String(p.id)===String(id);});
+  if (!product) return;
+  editImageFile=null;
+  document.getElementById('editId').value    = product.id;
+  document.getElementById('editName').value  = product.name;
+  document.getElementById('editPrice').value = product.price;
+  document.getElementById('editDesc').value  = product.description||'';
+  var previewImg = document.getElementById('editPreviewImg');
+  var dropInner  = document.getElementById('editDropInner');
+  if (product.image_url) { previewImg.src=product.image_url; previewImg.style.display='block'; dropInner.style.display='none'; }
+  else resetDropZone('editImageZone','editDropInner','editPreviewImg');
+  document.getElementById('edit-product-alert').style.display='none';
+  document.getElementById('editModal').classList.remove('hidden');
+}
+function closeEditModal() { document.getElementById('editModal').classList.add('hidden'); editImageFile=null; }
+
+// ══════════════════════════════════════════════════════════
+// DELETE MODAL
+// ══════════════════════════════════════════════════════════
+function initDeleteModal() {
+  document.getElementById('closeDeleteModal').addEventListener('click', closeDeleteModal);
+  document.getElementById('cancelDeleteBtn').addEventListener('click', closeDeleteModal);
+  document.getElementById('deleteModal').addEventListener('click', function(e){ if(e.target===e.currentTarget) closeDeleteModal(); });
+  document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+    if (!deleteTargetId) return;
+    setLoading('confirmDeleteBtn','deleteBtnText','deleteSpinner',true);
+    supabase.from('products').delete().eq('id',deleteTargetId).then(function(res){
+      if (res.error) showAlert('manage-alert','error','Failed to delete: '+res.error.message);
+      else { closeDeleteModal(); loadManageProducts(); }
+      setLoading('confirmDeleteBtn','deleteBtnText','deleteSpinner',false);
+    });
+  });
+}
+function openDeleteModal(id,name) { deleteTargetId=id; document.getElementById('deleteProductName').textContent=name; document.getElementById('deleteModal').classList.remove('hidden'); }
+function closeDeleteModal() { document.getElementById('deleteModal').classList.add('hidden'); deleteTargetId=null; }
+
+// ══════════════════════════════════════════════════════════
+// IMAGE UPLOAD & DROP ZONE
+// ══════════════════════════════════════════════════════════
+function uploadImage(file) {
+  var ext=file.name.split('.').pop();
+  var filename='product-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;
+  return supabase.storage.from(STORAGE_BUCKET).upload(filename,file,{upsert:false}).then(function(res){
+    if (res.error) throw res.error;
+    return supabase.storage.from(STORAGE_BUCKET).getPublicUrl(filename).data.publicUrl;
+  });
+}
+function setupDropZone(zoneId,inputId,innerId,previewId,onFilePicked) {
+  var zone=document.getElementById(zoneId),input=document.getElementById(inputId),
+      inner=document.getElementById(innerId),preview=document.getElementById(previewId);
+  if (!zone||!input) return;
+  zone.addEventListener('click',function(){input.click();});
+  input.addEventListener('change',function(){if(input.files[0])handleFile(input.files[0]);});
+  zone.addEventListener('dragover',function(e){e.preventDefault();zone.classList.add('drag-over');});
+  zone.addEventListener('dragleave',function(){zone.classList.remove('drag-over');});
+  zone.addEventListener('drop',function(e){e.preventDefault();zone.classList.remove('drag-over');var f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))handleFile(f);});
+  function handleFile(file){
+    if(file.size>5*1024*1024){alert('Image too large. Max 5 MB.');return;}
+    onFilePicked(file);
+    var reader=new FileReader();
+    reader.onload=function(e){preview.src=e.target.result;preview.style.display='block';inner.style.display='none';};
+    reader.readAsDataURL(file);
+  }
+}
+function resetDropZone(zoneId,innerId,previewId){
+  var inner=document.getElementById(innerId),preview=document.getElementById(previewId);
+  if(inner)inner.style.display='flex';
+  if(preview){preview.style.display='none';preview.src='';}
+}
+
+// ══════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════
+function showAlert(containerId,type,message){
+  var el=document.getElementById(containerId);if(!el)return;
+  el.className='alert alert-'+type;el.textContent=message;el.style.display='block';
+  if(type==='success')setTimeout(function(){el.style.display='none';},4000);
+}
+function setLoading(btnId,textId,spinnerId,loading){
+  var btn=document.getElementById(btnId),text=document.getElementById(textId),spinner=document.getElementById(spinnerId);
+  if(!btn)return;btn.disabled=loading;text.style.display=loading?'none':'inline';spinner.style.display=loading?'inline-block':'none';
+}
+function escHtml(str){
+  if(!str)return'';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function emptyState(title,subtitle,icon){
+  return '<div class="empty-state"><div class="empty-icon">'+(icon||'📦')+'</div><h4>'+title+'</h4><p>'+subtitle+'</p></div>';
+}
+
+// ✅ Start
+boot();
+</script>
+</body>
+</html>
